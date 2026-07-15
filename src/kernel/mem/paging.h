@@ -40,8 +40,6 @@ physical address 관리
 */
 
 extern void paging_flush(uint32_t page_dir);
-extern struct page_directory page_dir __attribute__((aligned(4096)));
-extern struct page_table kernel_page_table __attribute__((aligned(4096)));
 
 typedef struct {
     uint32_t present : 1; // 메모리에 있는지 여부 (1=있음, 0=없음)
@@ -75,10 +73,8 @@ struct page_table { // 4KB offset
     pte_t entry[1024] __attribute__((aligned(4096)));
 };
 
-// extern struct page_directory page_dir;
-
-void init_paging();
-void set_pte(pte_t *pte, int i, uint32_t addr);
-void set_pde();
+// mem_upper_kb: Multiboot mem_upper (1MB 이후, KB 단위) - 감지된 물리 메모리 전체를
+// identity mapping 하기 위해 필요한 페이지 테이블 개수를 계산하는 데 사용한다.
+void init_paging(uint32_t mem_upper_kb);
 
 #endif
