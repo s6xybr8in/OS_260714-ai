@@ -1,5 +1,6 @@
 #include "print.h"
 #include "io.h"
+#include <stdarg.h>
 #include <stdbool.h>
 #define PORT 0x3f8 // COM1 시리얼 포트 주소
 #define BUF_MAX 16
@@ -63,33 +64,33 @@ void print_hex(int32_t val)
 
 void printf(char *str, ...)
 {
-    bool flag = false;
-    char *args = (char *)&str + sizeof(str);
+    // x86_64 SysV 호출 규약에서는 가변 인자가 레지스터로 전달되므로
+    // (32비트 cdecl 때 쓰던) 스택 포인터 연산 트릭이 아니라 stdarg를 사용한다.
+    va_list args;
+    va_start(args, str);
+
     while (*str != 0) {
-        if (flag) {
+        if (*str == '%') {
+            str++;
             switch (*str) {
             case 'd':
-                int val = *(int *)args;
-                print_int(val);
-                args += sizeof(int *);
+                print_int(va_arg(args, int));
                 break;
             case 'x':
-                int val2 = *(int *)args;
-                print_hex(val2);
-                args += sizeof(int *);
+                print_hex(va_arg(args, int));
                 break;
             case 's':
-                char *s = *(char **)args;
-                print(s);
-                args += sizeof(char **);
+                print(va_arg(args, char *));
+                break;
+            default:
+                write_serial(*str);
                 break;
             }
-
-            flag = false;
-        } else if (*str == '%')
-            flag = true;
-        else
+        } else {
             write_serial(*str);
+        }
         str++;
     }
+
+    va_end(args);
 }

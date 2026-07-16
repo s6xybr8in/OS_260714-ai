@@ -9,7 +9,34 @@
 extern uint32_t _kernel_start;
 extern uint32_t _kernel_end;
 extern uint32_t _start;
-extern uint32_t *_memory_info;
+extern uint32_t *_memory_info; // GRUB2가 넘겨준 Multiboot2 info 구조체 포인터
+
+// Multiboot2 info는 (Multiboot1과 달리) 고정 구조체가 아니라 태그 리스트다.
+// [total_size(4)][reserved(4)][tag]...[tag(type=0, 끝)]
+struct mb2_tag {
+    uint32_t type;
+    uint32_t size;
+};
+#define MB2_TAG_BASIC_MEMINFO 4
+
+static void parse_mb2_meminfo(uint32_t *mem_lower, uint32_t *mem_upper)
+{
+    *mem_lower = 0;
+    *mem_upper = 0;
+
+    uint8_t *tag = (uint8_t *)_memory_info + 8; // total_size, reserved 건너뛰기
+    struct mb2_tag *t = (struct mb2_tag *)tag;
+    while (t->type != 0) {
+        if (t->type == MB2_TAG_BASIC_MEMINFO) {
+            uint32_t *fields = (uint32_t *)(tag + sizeof(struct mb2_tag));
+            *mem_lower = fields[0];
+            *mem_upper = fields[1];
+            return;
+        }
+        tag += (t->size + 7) & ~7u; // 다음 태그는 8byte 정렬
+        t = (struct mb2_tag *)tag;
+    }
+}
 
 void init(uint32_t mem_lower, uint32_t mem_upper)
 {
@@ -31,21 +58,22 @@ void hlt()
 // 커널 메인 함수
 void kmain()
 {
-    uint32_t mem_lower = (uint32_t) * (_memory_info + 1);
-    uint32_t mem_upper = (uint32_t) * (_memory_info + 2);
+    uint32_t mem_lower, mem_upper;
+    parse_mb2_meminfo(&mem_lower, &mem_upper);
 
     init(mem_lower, mem_upper);
 
     print("\n");
-    printf("Kernel Start : %x , End : %x\n", &_kernel_start, &_kernel_end);
-    printf("Boot Start : %x\n", &_start);
-    printf("Memory Info flag : %x mem_lower : %d mem_upper %d\n",
-           (uint32_t)*_memory_info, mem_lower, mem_upper);
+    printf("Long mode boot OK!\n");
+    printf("Kernel Start : %x , End : %x\n", (uint32_t)(uint64_t)&_kernel_start,
+           (uint32_t)(uint64_t)&_kernel_end);
+    printf("Boot Start : %x\n", (uint32_t)(uint64_t)&_start);
+    printf("mem_lower : %d mem_upper %d\n", mem_lower, mem_upper);
     printf("PMM total frames : %d free frames : %d\n", pmm_get_total_frames(),
            pmm_get_free_frames());
 
     void *p = kmalloc(64);
-    printf("kmalloc(64) -> %x\n", (uint32_t)p);
+    printf("kmalloc(64) -> %x\n", (uint32_t)(uint64_t)p);
     kfree(p);
 
     hlt(); // 무한 루프

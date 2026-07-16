@@ -17,8 +17,8 @@ Physical Memory Manager (PMM)
 #define PMM_MAX_FRAMES (PMM_MAX_MEM / PMM_FRAME_SIZE)
 
 void init_pmm(uint32_t mem_lower_kb, uint32_t mem_upper_kb);
-uint32_t pmm_alloc_frame();
-void pmm_free_frame(uint32_t frame_addr);
+uint64_t pmm_alloc_frame();
+void pmm_free_frame(uint64_t frame_addr);
 uint32_t pmm_get_total_frames();
 uint32_t pmm_get_free_frames();
 

@@ -1,11 +1,8 @@
-# 1. 프로그램 및 경로 설정 (크로스 컴파일러로 변경)
+# 1. 프로그램 및 경로 설정 (64비트 크로스 컴파일러로 변경)
 AS      := nasm
-CC      := i686-linux-gnu-gcc
-LD      := i686-linux-gnu-ld
-QEMU    := qemu-system-i386
-
-# 만약 설치한 이름이 i686-linux-gnu-gcc라면 위 이름을 그에 맞게 수정하세요.
-# 예: CC := i686-linux-gnu-gcc
+CC      := x86_64-linux-gnu-gcc
+LD      := x86_64-linux-gnu-ld
+QEMU    := qemu-system-x86_64
 
 SRC_DIR := src
 OBJ_DIR := build
@@ -14,6 +11,8 @@ SCRIPT_DIR := scripts
 
 # 최종 결과물 경로
 DST     := $(BIN_DIR)/myos.bin
+ISO     := $(BIN_DIR)/myos.iso
+ISODIR  := $(OBJ_DIR)/isodir
 LINKER  := $(SCRIPT_DIR)/linker.ld
 
 # 2. 모든 소스 파일 찾기
@@ -24,19 +23,20 @@ OBJS     := $(C_SRCS:$(SRC_DIR)/%.c=$(OBJ_DIR)/%.o)
 OBJS     += $(ASM_SRCS:$(SRC_DIR)/%.asm=$(OBJ_DIR)/%.o)
 
 # 3. 컴파일 및 링크 옵션
-ASFLAGS  := -f elf32
+ASFLAGS  := -f elf64
 
-# i686-elf-gcc는 기본이 32비트라 -m32가 필요 없습니다.
+# 커널은 FPU/SSE 상태를 저장하지 않으므로 관련 명령어 생성을 막고,
+# 인터럽트 중 스택 손상을 막기 위해 red zone도 비활성화한다.
 CFLAGS   := -std=gnu99 -ffreestanding -O2 -Wall -Wextra \
+            -m64 -mno-red-zone -mno-mmx -mno-sse -mno-sse2 \
             -fno-stack-protector -fno-pie -fno-stack-check \
             -I$(SRC_DIR)/include
 
-# i686-elf-ld 역시 기본이 elf_i386이라 -m 옵션이 생략 가능합니다.
 LDFLAGS  := -T $(LINKER) -nostdlib
 
 # ---------------------------------------------------------
 
-.PHONY: all clean run debug prepare
+.PHONY: all clean run debug prepare iso
 
 all: prepare $(DST)
 
@@ -63,12 +63,21 @@ $(OBJ_DIR)/%.o: $(SRC_DIR)/%.asm
 
 # ---------------------------------------------------------
 
-# 실행 및 디버그
-run: $(DST)
-	$(QEMU) -kernel $(DST) -nographic -serial mon:stdio
+# QEMU의 -kernel 멀티부트 로더는 ELF64 커널을 읽지 못하므로
+# (Multiboot2 + GRUB2 부트로더가 든) ISO를 만들어 -cdrom으로 부팅한다.
+iso: prepare $(DST)
+	@mkdir -p $(ISODIR)/boot/grub
+	@cp $(DST) $(ISODIR)/boot/myos.bin
+	@printf 'set timeout=0\nset default=0\nmenuentry "myos" {\n\tmultiboot2 /boot/myos.bin\n}\n' > $(ISODIR)/boot/grub/grub.cfg
+	grub-mkrescue -o $(ISO) $(ISODIR) 2>/dev/null
+	@echo "ISO Complete: $(ISO)"
 
-debug: $(DST)
-	$(QEMU) -kernel $(DST) -nographic -serial mon:stdio -s -S
+# 실행 및 디버그
+run: iso
+	$(QEMU) -cdrom $(ISO) -nographic -serial mon:stdio
+
+debug: iso
+	$(QEMU) -cdrom $(ISO) -nographic -serial mon:stdio -s -S
 
 clean:
 	rm -rf $(OBJ_DIR) $(BIN_DIR)

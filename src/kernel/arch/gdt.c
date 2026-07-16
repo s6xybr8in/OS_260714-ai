@@ -2,7 +2,7 @@
 
 struct gdtr {
     uint16_t size;
-    uint32_t base;
+    uint64_t base; // long mode에서는 GDTR의 base가 64비트
 } __attribute__((packed)) my_gdtr;
 
 typedef struct gdt_entry // 8byte
@@ -32,14 +32,16 @@ void set_gdt(int i, uint32_t base, uint32_t limit, uint8_t access, uint8_t flag)
 
 void init_gdt()
 {
-    my_gdtr.base = (uint32_t)gdts;
+    my_gdtr.base = (uint64_t)gdts;
     my_gdtr.size = sizeof(gdts) - 1;
+    // long mode에서는 base/limit이 대부분 무시되고, flag의 L 비트(0x20)로
+    // 64비트 code segment임을 표시한다. data segment는 L 비트를 세우면 안 됨.
     set_gdt(0, 0, 0, 0, 0);
-    set_gdt(1, 0, 0xFFFFF, 0x9A, 0xCF); // ring 0 code
-    set_gdt(2, 0, 0xFFFFF, 0x92, 0xCF); // ring 0 data
-    set_gdt(3, 0, 0xFFFFF, 0xFA, 0xCF); // ring 3 code
-    set_gdt(4, 0, 0xFFFFF, 0xF2, 0xCF); // ring 3 data
+    set_gdt(1, 0, 0xFFFFF, 0x9A, 0x20); // ring 0 code64
+    set_gdt(2, 0, 0xFFFFF, 0x92, 0x00); // ring 0 data
+    set_gdt(3, 0, 0xFFFFF, 0xFA, 0x20); // ring 3 code64
+    set_gdt(4, 0, 0xFFFFF, 0xF2, 0x00); // ring 3 data
     // set_gdt(5,&tss,sizeof(tss)-1,0x89,0) // Task Sate Segment
 
-    gdt_flush((uint32_t)&my_gdtr);
+    gdt_flush((uint64_t)&my_gdtr);
 }

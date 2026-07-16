@@ -3,8 +3,8 @@
 void isr_handler(register_t *reg)
 {
     if (reg->int_no < 32) {
-        printf("Unknown Exception %d occured!, EIP :  %x\n", reg->int_no,
-               reg->eip);
+        printf("Unknown Exception %d occured!, RIP :  %x\n",
+               (uint32_t)reg->int_no, (uint32_t)reg->rip);
         cli();
         while (1)
             ;

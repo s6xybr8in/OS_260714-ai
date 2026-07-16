@@ -3,11 +3,13 @@
 #include "../kernel.h"
 #include <i386.h>
 
+// interupt.asm의 push 순서와 정확히 반대로(스택 상단부터) 나열해야 한다.
 typedef struct register_t {
-    uint32_t ds;
-    uint32_t edi, esi, ebp, esp, ebx, edx, ecx, eax; // pusha
-    uint32_t int_no, err_code;
-    uint32_t eip, cs, eflags, useresp, ss;
+    uint64_t ds;
+    uint64_t r15, r14, r13, r12, r11, r10, r9, r8;
+    uint64_t rbp, rdi, rsi, rdx, rcx, rbx, rax;
+    uint64_t int_no, err_code;
+    uint64_t rip, cs, rflags, rsp, ss; // 링 전환이 없으면 rsp/ss는 CPU가 안 채움
 } register_t;
 
 // uint64_t timer_count = 0;

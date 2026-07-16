@@ -15,7 +15,7 @@
 #define HEAP_ALIGN 8
 
 typedef struct block_header {
-    uint32_t size; // 이 블록이 사용 가능한 크기 (header 제외)
+    uint64_t size; // 이 블록이 사용 가능한 크기 (header 제외)
     int free;
     struct block_header *next;
 } block_header_t;
@@ -23,7 +23,7 @@ typedef struct block_header {
 static uint8_t heap_arena[HEAP_SIZE] __attribute__((aligned(4096)));
 static block_header_t *heap_head = 0;
 
-static uint32_t align_up(uint32_t size, uint32_t align)
+static uint64_t align_up(uint64_t size, uint64_t align)
 {
     return (size + align - 1) & ~(align - 1);
 }
@@ -36,7 +36,7 @@ void init_heap()
     heap_head->next = 0;
 }
 
-void *kmalloc(uint32_t size)
+void *kmalloc(uint64_t size)
 {
     size = align_up(size, HEAP_ALIGN);
 

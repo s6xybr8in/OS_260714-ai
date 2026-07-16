@@ -1,6 +1,7 @@
-global idt_flush
+bits 64
 
+global idt_flush
 idt_flush:
-    mov eax, [esp + 4]
-    lidt [eax]
+    ; x86_64 SysV 호출 규약: 첫 번째 인자(idtr 포인터)는 rdi
+    lidt [rdi]
     ret

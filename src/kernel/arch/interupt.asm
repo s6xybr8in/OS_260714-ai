@@ -1,3 +1,4 @@
+bits 64
 
 extern isr_handler
 
@@ -50,7 +51,7 @@ ISR_ERR 29
 ISR_ERR 30
 ISR_NOERR 31
 
-; IRQ 
+; IRQ
 ISR_NOERR 32
 ISR_NOERR 33
 ISR_NOERR 34
@@ -71,23 +72,58 @@ ISR_NOERR 46
 
 global isr_common_stub
 isr_common_stub:
-    pusha
-    mov ax, ds
-    push eax
-    mov ax, 0x10
-    mov ds, ax
-    mov es, ax
-    mov fs,ax 
-    mov gs,ax
+    ; long mode에는 pusha/popa가 없으므로 범용 레지스터를 하나씩 push한다.
+    ; register_t(isr.h)의 필드 순서는 이 push 순서를 거꾸로 읽은 것과 같다.
+    push rax
+    push rbx
+    push rcx
+    push rdx
+    push rsi
+    push rdi
+    push rbp
+    push r8
+    push r9
+    push r10
+    push r11
+    push r12
+    push r13
+    push r14
+    push r15
 
-    push esp
-    call isr_handler
-    add esp,4
-    pop eax
+    xor rax, rax
+    mov ax, ds
+    push rax
+
+    mov ax, 0x10 ; 커널 data segment
     mov ds, ax
     mov es, ax
-    mov fs,ax 
-    mov gs,ax
-    popa
-    add esp,8
-    iret
+    mov fs, ax
+    mov gs, ax
+
+    mov rdi, rsp ; SysV 1번째 인자 = rdi -> register_t*
+    call isr_handler
+
+    pop rax
+    mov ds, ax
+    mov es, ax
+    mov fs, ax
+    mov gs, ax
+
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop r11
+    pop r10
+    pop r9
+    pop r8
+    pop rbp
+    pop rdi
+    pop rsi
+    pop rdx
+    pop rcx
+    pop rbx
+    pop rax
+
+    add rsp, 16 ; int_no, err_code (각 8byte) 제거
+    iretq
