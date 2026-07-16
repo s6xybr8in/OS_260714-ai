@@ -1,7 +1,8 @@
 #ifndef IDT_H
 #define IDT_H
-#define MAX 47
+#define MAX 129 // 0~46: 예외/IRQ, 128(0x80): syscall
 #define KERNEL_CODE_SELECTOR 0x08
+#define SYSCALL_INT 0x80
 #include "../kernel.h"
 #include "isr.h"
 extern void idt_flush(uint64_t idtr_ptr);

@@ -20,7 +20,22 @@ void isr_handler(register_t *reg)
 
         outb(PIC1_COMMAND, PIC_EOI);
         return;
-    } else {
+    } else if (reg->int_no == SYSCALL_INT) {
+        syscall_handler(reg);
+    }
+}
+
+// ring3 유저 코드가 int 0x80으로 요청하는 최소한의 syscall.
+// rax = 번호, rdi = 인자.
+void syscall_handler(register_t *reg)
+{
+    switch (reg->rax) {
+    case 1: // sys_print(const char *msg)
+        print((char *)reg->rdi);
+        break;
+    default:
+        printf("Unknown syscall %d\n", (int)reg->rax);
+        break;
     }
 }
 bool flag = false;

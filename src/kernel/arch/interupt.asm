@@ -68,7 +68,14 @@ ISR_NOERR 44
 ISR_NOERR 45
 ISR_NOERR 46
 
-
+; syscall(int 0x80). 에러코드 없는 소프트웨어 인터럽트라 ISR_NOERR과 같은
+; 모양이지만, int_no(128)가 imm8(부호있는 바이트, -128~127) 범위를 넘어가서
+; 매크로의 "push byte %1"을 그대로 못 쓰므로 직접 작성한다.
+[global isr128]
+isr128:
+    push byte 0
+    push dword 128
+    jmp isr_common_stub
 
 global isr_common_stub
 isr_common_stub:

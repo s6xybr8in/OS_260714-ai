@@ -1,5 +1,6 @@
 // kernel.c
 #include "kernel.h"
+#include "arch/usermode.h"
 #include "mem/heap.h"
 #include "mem/paging.h"
 #include "mem/pmm.h"
@@ -81,5 +82,8 @@ void kmain()
     printf("kmalloc(64) -> %lx\n", (uint64_t)p);
     kfree(p);
 
-    hlt(); // 무한 루프
+    printf("Entering ring3...\n");
+    enter_usermode((uint64_t)user_task, (uint64_t)&user_stack_top);
+
+    hlt(); // enter_usermode는 되돌아오지 않음 (안전망으로만 남겨둠)
 }

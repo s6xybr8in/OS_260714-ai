@@ -60,6 +60,9 @@ void init_idt()
     set_idt_gate(44, (uint64_t)isr44, 0x8E, KERNEL_CODE_SELECTOR);
     set_idt_gate(45, (uint64_t)isr45, 0x8E, KERNEL_CODE_SELECTOR);
     set_idt_gate(46, (uint64_t)isr46, 0x8E, KERNEL_CODE_SELECTOR);
+    // syscall 게이트: DPL=3(access 0xEE)라 ring3 코드가 int 0x80을 실행해도
+    // #GP 없이 진입할 수 있다. 나머지 게이트는 전부 DPL=0이라 커널만 호출 가능.
+    set_idt_gate(SYSCALL_INT, (uint64_t)isr128, 0xEE, KERNEL_CODE_SELECTOR);
     idt_flush((uint64_t)&idt);
     inb(0x60);
     sti();
