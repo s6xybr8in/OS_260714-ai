@@ -1,6 +1,7 @@
 // kernel.c
 #include "kernel.h"
-#include "arch/usermode.h"
+#include "process.h"
+#include "sched.h"
 #include "mem/heap.h"
 #include "mem/paging.h"
 #include "mem/pmm.h"
@@ -82,8 +83,34 @@ void kmain()
     printf("kmalloc(64) -> %lx\n", (uint64_t)p);
     kfree(p);
 
-    printf("Entering ring3...\n");
-    enter_usermode((uint64_t)user_task, (uint64_t)&user_stack_top);
+    // 프로세스 2개를 각자 독립된 페이지 테이블(PML4)로 만든다. 코드/스택
+    // 가상주소는 둘 다 똑같이 쓰지만, 실제로는 서로 다른 물리 프레임을
+    // 가리킨다 - 이게 프로세스별 주소공간 분리의 핵심.
+    process_t proc1 = process_create(1);
+    process_t proc2 = process_create(2);
 
-    hlt(); // enter_usermode는 되돌아오지 않음 (안전망으로만 남겨둠)
+    printf("proc1: CR3=%lx code_phys=%lx marker='%c'\n", proc1.pml4_phys,
+           proc1.code_phys, *(char *)(proc1.code_phys + proc1.marker_offset));
+    printf("proc2: CR3=%lx code_phys=%lx marker='%c'\n", proc2.pml4_phys,
+           proc2.code_phys, *(char *)(proc2.code_phys + proc2.marker_offset));
+    printf("(서로 다른 CR3/물리 프레임인데도 유저 가상주소는 둘 다 %lx - "
+           "각자의 페이지 테이블이 서로 다른 물리 메모리로 옮겨준다)\n",
+           proc1.entry);
+
+    // 이제부터는 process_run(냉시작 1회용)이 아니라 스케줄러가 타이머
+    // 인터럽트마다 proc1 <-> proc2를 번갈아 restore_context로 재개한다.
+    // period/wcet/deadline은 임의로 정한 데모 값(PIT ~1000Hz라 tick≈ms) -
+    // 지금(Phase 2)은 저장만 하고, 실제 스케줄 가능성 판단은 Phase 5의
+    // SAT 플래너가 한다.
+    sched_init();
+    sched_add_task(proc1.pml4_phys, proc1.entry, proc1.user_stack,
+                   /*period*/ 200, /*wcet*/ 20, /*deadline*/ 100);
+    sched_add_task(proc2.pml4_phys, proc2.entry, proc2.user_stack,
+                   /*period*/ 300, /*wcet*/ 30, /*deadline*/ 150);
+    sched_print_tasks();
+
+    printf("Starting scheduler (task0=proc1, task1=proc2)...\n");
+    sched_start();
+
+    hlt(); // sched_start는 되돌아오지 않음 (안전망으로만 남겨둠)
 }

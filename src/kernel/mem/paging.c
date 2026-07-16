@@ -39,18 +39,18 @@ void init_paging(uint32_t mem_upper_kb)
         pdpt[i] = 0;
     }
 
-    // PAGE_USER: 지금은 프로세스별 주소공간 분리가 없어서(커널/유저가 같은
-    // 매핑을 공유) 전체를 유저 접근 가능으로 열어둔다. PML4/PDPT/PD 세 단계
-    // 전부 U/S 비트가 켜져 있어야 실제로 ring3 접근이 허용된다.
-    pml4[0] = VIRT_TO_PHYS(pdpt) | PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER;
+    // 커널 자신의 identity map / higher-half 매핑은 supervisor 전용이다.
+    // (예전엔 유저 데모 코드가 이 매핑을 그대로 빌려써서 PAGE_USER를 켰었지만,
+    // 이제 프로세스마다 mem/vmm.c가 따로 만든 저주소 매핑을 쓰므로 커널
+    // 영역은 다시 ring3에서 접근 못 하게 잠근다.)
+    pml4[0] = VIRT_TO_PHYS(pdpt) | PAGE_PRESENT | PAGE_WRITABLE;
 
     for (uint32_t d = 0; d < num_pd; d++) {
-        pdpt[d] = VIRT_TO_PHYS(page_directories[d]) | PAGE_PRESENT | PAGE_WRITABLE |
-                  PAGE_USER;
+        pdpt[d] = VIRT_TO_PHYS(page_directories[d]) | PAGE_PRESENT | PAGE_WRITABLE;
         for (int i = 0; i < ENTRIES_PER_TABLE; i++) {
             uint64_t phys_addr = (uint64_t)d * PAGE_1GB + (uint64_t)i * PAGE_2MB;
             page_directories[d][i] =
-                phys_addr | PAGE_PRESENT | PAGE_WRITABLE | PAGE_USER | PAGE_SIZE_2MB;
+                phys_addr | PAGE_PRESENT | PAGE_WRITABLE | PAGE_SIZE_2MB;
         }
     }
 
@@ -63,4 +63,23 @@ void init_paging(uint32_t mem_upper_kb)
 
     paging_flush(VIRT_TO_PHYS(pml4));
     sti();
+}
+
+// 프로세스별 PML4를 새로 만들 때(mem/vmm.c) 커널 매핑을 그대로 복사해가기
+// 위한 값들. 둘 다 supervisor 전용이라 ring3에서는 안 보이고, syscall/
+// 인터럽트로 ring0에 들어왔을 때만 유효하다.
+//
+// high(511)만 복사하면 충분할 것 같지만, CR3을 프로세스 PML4로 바꾸는 순간
+// "그 전까지 커널이 쓰던 스택"(boot.asm의 저주소 스택 등)도 즉시 안 보이게
+// 돼서 다음 push/pop에서 바로 페이지 폴트가 난다. 그래서 identity map(low,
+// PML4[0])도 같이 넣어 커널이 언제 CR3을 바꾸든 자기 자신의 메모리를 계속
+// 볼 수 있게 한다.
+uint64_t paging_get_kernel_pml4_low_entry()
+{
+    return pml4[0];
+}
+
+uint64_t paging_get_kernel_pml4_high_entry()
+{
+    return pml4[511];
 }

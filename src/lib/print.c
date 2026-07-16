@@ -102,6 +102,9 @@ void printf(char *str, ...)
             case 's':
                 print(va_arg(args, char *));
                 break;
+            case 'c':
+                write_serial((char)va_arg(args, int));
+                break;
             case 'l':
                 str++;
                 if (*str == 'x') {

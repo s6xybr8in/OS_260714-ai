@@ -109,6 +109,23 @@ isr_common_stub:
 
     mov rdi, rsp ; SysV 1번째 인자 = rdi -> register_t*
     call isr_handler
+    ; rdi는 SysV에서 caller-saved라 isr_handler 내부(예: syscall_handler가
+    ; print(reg->rdi)를 부르는 경우)가 자유롭게 덮어쓸 수 있다. rsp는 호출
+    ; 규약상 항상 보존되므로, 아래 restore_context가 "rdi == rsp"라고 가정한
+    ; 채 흘러들어가기 전에 rdi를 rsp로 다시 맞춰준다 (그냥 우연에 기대면 안 됨).
+    mov rdi, rsp
+    ; 여기서부터는 restore_context와 완전히 같은 마무리(레지스터 복원 +
+    ; iretq)라 아래 공용 라벨로 그냥 흘러 들어간다.
+
+; void restore_context(register_t *ctx)
+; ctx가 가리키는 저장된 컨텍스트를 이 스택인 것처럼 복원하고 iretq한다.
+; 스케줄러가 다른 태스크로 전환할 때 쓴다 - 호출하면 리턴하지 않는다.
+global restore_context
+restore_context:
+    ; SysV 1번째 인자(ctx)는 rdi. isr_common_stub이 여기로 흘러들어올 때는
+    ; rsp가 이미 register_t를 가리키고 있어서 이 mov는 아무 효과가 없다
+    ; (rdi에 자기 자신의 rsp 값이 들어있는 시점이라 rsp <- rsp).
+    mov rsp, rdi
 
     pop rax
     mov ds, ax

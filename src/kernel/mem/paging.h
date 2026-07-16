@@ -18,4 +18,10 @@ extern void paging_flush(uint64_t pml4_addr);
 // 감지된 물리 메모리 전체를 covering 하는 데 필요한 PD 개수를 계산한다.
 void init_paging(uint32_t mem_upper_kb);
 
+// 커널 PML4의 0번(identity map)/511번(higher-half) 엔트리 값. 프로세스별
+// 주소공간을 새로 만들 때(mem/vmm.c) 그대로 복사해서 커널이 어떤 CR3에서든
+// 자기 코드/데이터/스택을 계속 볼 수 있게 한다.
+uint64_t paging_get_kernel_pml4_low_entry();
+uint64_t paging_get_kernel_pml4_high_entry();
+
 #endif

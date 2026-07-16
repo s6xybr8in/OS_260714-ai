@@ -16,7 +16,6 @@ typedef struct register_t {
 
 void isr_handler(register_t *reg);
 void com1_handler();
-void timer_handler();
 void syscall_handler(register_t *reg);
 
 extern void isr0();
