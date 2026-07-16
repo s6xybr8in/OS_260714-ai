@@ -44,7 +44,7 @@ void print_int(int32_t val)
         write_serial(buf[i]);
     }
 }
-void print_hex(int32_t val)
+void print_hex(uint32_t val)
 {
     if (val == 0) {
         write_serial('0');
@@ -52,6 +52,26 @@ void print_hex(int32_t val)
     }
     char table[] = "0123456789ABCDEF";
     char buf[BUF_MAX];
+    int i = 0;
+    while (val > 0) {
+        buf[i++] = table[(val % 16)];
+        val /= 16;
+    }
+    while (i--) {
+        write_serial(buf[i]);
+    }
+}
+
+// higher-half 커널 가상주소(0xFFFFFFFF80000000대) 같은 64비트 값을 그대로
+// 찍어보기 위한 버전. (print_hex는 32비트라 상위 비트가 잘려나간다)
+void print_hex64(uint64_t val)
+{
+    if (val == 0) {
+        write_serial('0');
+        return;
+    }
+    char table[] = "0123456789ABCDEF";
+    char buf[16];
     int i = 0;
     while (val > 0) {
         buf[i++] = table[(val % 16)];
@@ -77,10 +97,16 @@ void printf(char *str, ...)
                 print_int(va_arg(args, int));
                 break;
             case 'x':
-                print_hex(va_arg(args, int));
+                print_hex(va_arg(args, uint32_t));
                 break;
             case 's':
                 print(va_arg(args, char *));
+                break;
+            case 'l':
+                str++;
+                if (*str == 'x') {
+                    print_hex64(va_arg(args, uint64_t));
+                }
                 break;
             default:
                 write_serial(*str);

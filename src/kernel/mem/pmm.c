@@ -1,7 +1,10 @@
 #include "pmm.h"
 
-extern uint32_t _kernel_start;
-extern uint32_t _kernel_end;
+// higher-half 커널이라 _kernel_start/_kernel_end는 가상주소다. 물리 프레임을
+// 예약할 때는 반드시 _kernel_phys_start/_kernel_phys_end(linker.ld가 계산한
+// 물리주소 심볼)를 써야 한다.
+extern uint32_t _kernel_phys_start;
+extern uint32_t _kernel_phys_end;
 
 static uint8_t pmm_bitmap[PMM_MAX_FRAMES / 8];
 static uint32_t pmm_total_frames = 0;
@@ -51,9 +54,9 @@ void init_pmm(uint32_t mem_lower_kb, uint32_t mem_upper_kb)
     }
 
     // 3) 커널 이미지가 차지하는 프레임은 다시 '사용 중'으로 표시
-    uint64_t kernel_start_frame = (uint64_t)&_kernel_start / PMM_FRAME_SIZE;
+    uint64_t kernel_start_frame = (uint64_t)&_kernel_phys_start / PMM_FRAME_SIZE;
     uint64_t kernel_end_frame =
-        ((uint64_t)&_kernel_end + PMM_FRAME_SIZE - 1) / PMM_FRAME_SIZE;
+        ((uint64_t)&_kernel_phys_end + PMM_FRAME_SIZE - 1) / PMM_FRAME_SIZE;
     for (uint64_t frame = kernel_start_frame; frame < kernel_end_frame; frame++) {
         pmm_set_used(frame);
     }

@@ -27,8 +27,10 @@ ASFLAGS  := -f elf64
 
 # 커널은 FPU/SSE 상태를 저장하지 않으므로 관련 명령어 생성을 막고,
 # 인터럽트 중 스택 손상을 막기 위해 red zone도 비활성화한다.
+# -mcmodel=kernel: 커널이 higher-half(상위 -2GB) 가상주소에 링크된다는 것을
+# gcc에게 알려줘서 그 범위에 맞는 주소 계산 코드를 생성하게 한다.
 CFLAGS   := -std=gnu99 -ffreestanding -O2 -Wall -Wextra \
-            -m64 -mno-red-zone -mno-mmx -mno-sse -mno-sse2 \
+            -m64 -mcmodel=kernel -mno-red-zone -mno-mmx -mno-sse -mno-sse2 \
             -fno-stack-protector -fno-pie -fno-stack-check \
             -I$(SRC_DIR)/include
 

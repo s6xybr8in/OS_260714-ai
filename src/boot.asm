@@ -1,10 +1,18 @@
 ; boot.asm
-; Multiboot2(32비트 프로텍티드 모드)로 진입한 뒤, long mode(64비트)로 전환해서
-; 64비트 kmain을 호출하는 트램폴린.
+; Multiboot2(32비트 프로텍티드 모드)로 진입한 뒤, long mode(64비트)로 전환하고,
+; 마지막에 higher-half 가상주소로 건너뛰어 64비트 kmain을 호출하는 트램폴린.
 ;
 ; 참고: QEMU의 내장 -kernel 멀티부트 로더는 ELF64 커널을 못 읽는다
 ; ("Cannot load x86-64 image, give a 32bit one.") 그래서 Multiboot1 대신
 ; Multiboot2 헤더를 쓰고, GRUB2로 부팅 가능한 ISO를 만들어 -cdrom으로 띄운다.
+;
+; 이 파일의 코드/데이터는 두 그룹으로 나뉜다.
+;  - .boot.* : paging이 켜지기 전, 혹은 아직 identity(물리=가상) 상태에서만
+;              유효하므로 linker.ld에서 물리주소 그대로(1M) 링크한다.
+;  - (기본) .text 등 : higher-half(KERNEL_VMA) 가상주소로 링크된다. paging에
+;              그 매핑이 이미 준비된 뒤에만 점프해 들어갈 수 있다.
+KERNEL_VMA equ 0xFFFFFFFF80000000
+
 section .multiboot
 align 8
 mb2_header_start:
@@ -20,7 +28,7 @@ mb2_header_start:
     dd 8
 mb2_header_end:
 
-section .text
+section .boot.text
 bits 32
 global _start
 global _memory_info
@@ -72,16 +80,20 @@ check_long_mode:
     jz no_long_mode
     ret
 
-; PML4 -> PDPT -> PD (2MB page) 로 물리 메모리 0~1GB를 identity mapping 한다.
-; (실제 감지된 메모리 크기에 맞춘 재구성은 커널의 C 코드(paging)에서 수행한다.)
+; PML4 -> PDPT -> PD (2MB page) 로 물리 메모리 0~1GB를 identity mapping 하고,
+; 동일한 PDPT/PD를 PML4[511]/PDPT[510]에도 걸어서 KERNEL_VMA(higher-half)
+; 가상주소에서도 같은 물리 프레임이 보이게 만든다. (자세한 값 계산은
+; mem/paging.c 쪽 주석 참고 - 이후 C에서 다시 이 구조를 재구성한다)
 setup_page_tables:
     mov eax, pdpt_table
     or eax, 0x3 ; present + writable
     mov [pml4_table], eax
+    mov [pml4_table + 511 * 8], eax ; PML4[511] = PML4[0] (같은 PDPT 재사용)
 
     mov eax, pd_table
     or eax, 0x3
     mov [pdpt_table], eax
+    mov [pdpt_table + 510 * 8], eax ; PDPT[510] = PDPT[0] (같은 PD 재사용)
 
     xor ecx, ecx
 .fill_pd:
@@ -133,14 +145,24 @@ long_mode_start:
     mov gs, ax
     mov ss, ax
 
+    ; 여기까지는 아직 물리(=identity) 주소로 실행 중이다. far jump(EA opcode)는
+    ; 32비트 offset밖에 못 담기 때문에 higher-half(64비트 절대주소)로 바로 뛸
+    ; 수 없다 - 그래서 movabs + 간접 jmp로 한 번 더 건너뛴다.
+    mov rax, higher_half_entry
+    jmp rax
+
+section .text
+bits 64
+higher_half_entry:
+    ; 스택은 계속 물리 저주소(=identity mapping)를 그대로 쓴다. paging.c가
+    ; 다시 테이블을 구성할 때도 이 구간의 identity mapping은 유지되므로 문제없다.
     mov rsp, stack_top
     call kmain
-
 .halt:
     hlt
     jmp .halt
 
-section .rodata
+section .boot.data
 align 16
 gdt64:
     dq 0 ; null descriptor
@@ -152,7 +174,7 @@ gdt64:
     dw $ - gdt64 - 1
     dq gdt64
 
-section .bss
+section .boot.bss nobits alloc noexec write align=4096
 align 4096
 pml4_table:
     resb 4096

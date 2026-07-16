@@ -6,9 +6,11 @@
 #include <driver.h>
 #include <i386.h>
 
-extern uint32_t _kernel_start;
-extern uint32_t _kernel_end;
-extern uint32_t _start;
+extern uint32_t _kernel_start; // higher-half 가상주소
+extern uint32_t _kernel_end;   // higher-half 가상주소
+extern uint32_t _kernel_phys_start;
+extern uint32_t _kernel_phys_end;
+extern uint32_t _start; // .boot 섹션(물리 저주소)에 있어서 그대로 물리주소
 extern uint32_t *_memory_info; // GRUB2가 넘겨준 Multiboot2 info 구조체 포인터
 
 // Multiboot2 info는 (Multiboot1과 달리) 고정 구조체가 아니라 태그 리스트다.
@@ -65,15 +67,18 @@ void kmain()
 
     print("\n");
     printf("Long mode boot OK!\n");
-    printf("Kernel Start : %x , End : %x\n", (uint32_t)(uint64_t)&_kernel_start,
-           (uint32_t)(uint64_t)&_kernel_end);
+    printf("Kernel Virtual  Start : %lx End : %lx\n", (uint64_t)&_kernel_start,
+           (uint64_t)&_kernel_end);
+    printf("Kernel Physical Start : %x  End : %x\n",
+           (uint32_t)(uint64_t)&_kernel_phys_start,
+           (uint32_t)(uint64_t)&_kernel_phys_end);
     printf("Boot Start : %x\n", (uint32_t)(uint64_t)&_start);
     printf("mem_lower : %d mem_upper %d\n", mem_lower, mem_upper);
     printf("PMM total frames : %d free frames : %d\n", pmm_get_total_frames(),
            pmm_get_free_frames());
 
     void *p = kmalloc(64);
-    printf("kmalloc(64) -> %x\n", (uint32_t)(uint64_t)p);
+    printf("kmalloc(64) -> %lx\n", (uint64_t)p);
     kfree(p);
 
     hlt(); // 무한 루프
